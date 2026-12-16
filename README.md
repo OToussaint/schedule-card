@@ -26,6 +26,10 @@ A visual and intuitive Home Assistant Lovelace card to display your
     -   Supports dark/light themes
 -   **Visual Editor Support**: Configure the card directly from the
     Lovelace UI
+-   **Inline Schedule Editing**: Edit, add, move between days, and delete
+    intervals directly from the card for UI-created Home Assistant Schedule helpers
+-   **Native Persistence**: Saves changes through Home Assistant's built-in
+    `schedule/update` WebSocket collection API; no companion integration required
 
 ## Installation
 
@@ -44,7 +48,7 @@ A visual and intuitive Home Assistant Lovelace card to display your
 
 1. Copy the entire `dist` folder content to your Home Assistant config folder:
    ```
-   .homeassistant/www/schedue-card/
+   .homeassistant/www/schedule-card/
    ├── schedule-card.js
    └── translations/
        ├── en.json
@@ -97,6 +101,22 @@ Choose how hour labels are positioned in the left column. Possible values:
 **start_time**: <span style="color: #8792a2; text-transform: lowercase;">integer (Optional)</span>  
 Override the automatically computed start hour for the visible timeline. Accepts an integer between `0` and `23`. Leave empty to let the card automatically determine the start hour based on your schedules.
 
+**end_time**: <span style="color: #8792a2; text-transform: lowercase;">integer (Optional)</span>  
+Override the automatically computed end hour of the visible timeline. Accepts an integer between `1` and `24`. Leave empty to let the card determine it from your schedules.
+
+**show_header_button**: <span style="color: #8792a2; text-transform: lowercase;">boolean (Optional, default: true)</span>  
+Set to `false` to hide the "Add interval" button in the card header. Only shown for editable (UI-created) schedules.
+
+**show_day_add_buttons**: <span style="color: #8792a2; text-transform: lowercase;">boolean (Optional, default: true)</span>  
+Set to `false` to hide the small `+` buttons in each day header. Only shown for editable (UI-created) schedules.
+
+## Display behaviour
+
+-   **Clock format** follows your Home Assistant profile (12 h / 24 h / language / system).
+-   **First day of the week** follows your profile; with "language" it uses the language's convention.
+-   **"Now"** (current-time line, highlighted day and active block) uses the Home Assistant time zone, which is the one the schedule runs in, not the browser's.
+-   The card re-reads the schedule when its entity changes and when the tab becomes visible again, so edits made elsewhere show up. Saving always re-reads the stored schedule first and edits only the interval you opened, so changes made elsewhere are not overwritten.
+
 ## Examples
 
 ### Basic setup
@@ -148,9 +168,25 @@ entity: schedule.house_routine
 start_time: 7
 ```
 
+## Editing schedules
+
+For UI-created Schedule helpers, click an existing time block to edit it, or
+use the `+` button in a day header to add an interval. The editor supports
+changing the day, start/end times, optional per-block additional data (JSON,
+hidden until "Edit additional data" is ticked; intervals that already have data
+open with it shown) and removing intervals. Changes are validated for valid time ranges and overlaps,
+then saved through Home Assistant's native Schedule storage collection API.
+
+YAML-defined schedules are read-only in Home Assistant and are not exposed by
+the storage collection API. For those entities, clicking a block continues to
+open the normal entity more-info dialog and the add buttons are hidden. Saving
+requires a Home Assistant administrator account because Home Assistant restricts
+Schedule collection updates to administrators.
+
 ## Supported Entities
 
-This card supports Home Assistant schedule entities
+This card supports Home Assistant schedule entities. Inline editing is available
+only for UI-created Schedule helpers.
 
 ## Troubleshooting
 
@@ -221,3 +257,19 @@ If you encounter issues:
     -   Browser information
     -   Console errors
     -   Card configuration
+
+## Development
+
+`dist/schedule-card.js` is the card's source file: edit it directly. It imports Lit from
+`dist/lit.js`, a single-file build of `lit-element` 2.4.0 that is committed to the repository,
+so the card does not depend on a CDN at runtime. You only need to rebuild `lit.js` to upgrade Lit:
+
+``` sh
+mkdir /tmp/lit && cd /tmp/lit && npm init -y && npm i lit-element@2.4.0 esbuild
+echo 'export { LitElement, html, css } from "lit-element";' > entry.js
+npx esbuild entry.js --bundle --format=esm --target=es2020 --minify --legal-comments=inline \
+  --outfile=lit.js
+```
+
+Translations live in `dist/translations/<lang>.json` and are loaded at runtime next to the
+script. When you add a key, add it to every language file and to `strings.json`.
