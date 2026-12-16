@@ -3,13 +3,20 @@ import { LitElement, html, css } from "./lit.js";
 /**
  * Translations live next to this file: <dir>/translations/<lang>.json.
  * import.meta.url is the URL this module was loaded from, so this works for
- * HACS (/hacsfiles/schedule-card/), /local/ installs and any other prefix.
+ * the Marketplace/HACS (/local/community/schedule-card/, /hacsfiles/...),
+ * /local/ installs and any other prefix.
+ *
+ * Home Assistant caches files under /local/ for a long time and busts the
+ * cache with a "?v=..." suffix on the card's own URL. Relative URLs drop that
+ * suffix, so it is copied onto the translation requests, otherwise an updated
+ * card could keep showing translations from the previous version.
  */
-function getTranslationsBaseUrl() {
+function getTranslationsBase() {
   try {
-    return new URL("./translations/", import.meta.url).href;
+    const self = new URL(import.meta.url);
+    return { dir: new URL("./translations/", self).href, query: self.search };
   } catch (err) {
-    return "/hacsfiles/schedule-card/translations/";
+    return { dir: "/hacsfiles/schedule-card/translations/", query: "" };
   }
 }
 
@@ -18,7 +25,8 @@ const translationCache = new Map();
 
 async function fetchTranslations(code) {
   try {
-    const response = await fetch(`${getTranslationsBaseUrl()}${code}.json`);
+    const { dir, query } = getTranslationsBase();
+    const response = await fetch(`${dir}${code}.json${query}`);
     if (response.ok) {
       const data = await response.json();
       return data.schedule_card || {};
